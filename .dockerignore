@@ -1,0 +1,11 @@
+.venv
+.git
+.github
+.gitignore
+.dockerignore
+Dockerfile
+tests
+requirements-dev.txt
+**/__pycache__
+.pytest_cache
+.ruff_cache
