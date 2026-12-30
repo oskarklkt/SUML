@@ -6,7 +6,7 @@ variable "subscription_id" {
 variable "location" {
   description = "Azure region supporting Container Apps in your subscription."
   type        = string
-  default     = "westeurope"
+  default     = "germanywestcentral"
 }
 
 variable "project_name" {

@@ -40,7 +40,7 @@ Używamy istniejącego GHCR zamiast dodatkowego płatnego rejestru ACR. Obraz mu
 1. Aktywuj subskrypcję Azure. Jeśli masz uprawnienia studenckie, sprawdź [Azure for Students](https://azure.microsoft.com/free/students/). Konto Microsoft bez aktywnej subskrypcji nie wystarcza. Przed tworzeniem zasobów sprawdź limity i ustaw budżet w Cost Management.
 2. Zainstaluj [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) i [Terraform](https://developer.hashicorp.com/terraform/install). Lokalne kontrole wykonano Terraform 1.14.3. Potrzebujesz prawa tworzenia zasobów i przypisywania ról (np. Owner w wybranej subskrypcji); sam Contributor nie wystarczy do utworzenia przypisania roli dla pipeline.
 3. Wprowadź zmiany do repozytorium i uruchom workflow CI/CD na `main`. Etap Deploy będzie pominięty do chwili ustawienia zmiennych Azure. Sprawdź, że testy i publikacja obrazu przeszły.
-4. W GitHub otwórz profil właściciela repozytorium → Packages → `suml` → Package settings → Change visibility → Public. Publiczne repozytorium samo nie zapewnia publiczności pakietu. Jeśli organizacja blokuje publikowanie pakietów lub wymaga zgody, właściciel musi ją nadać. Zweryfikuj pobranie obrazu bez logowania, np. na innym komputerze albo w Azure Cloud Shell.
+4. W GitHub otwórz profil właściciela repozytorium → Packages → `suml` → Package settings → Change visibility → Public. Publiczne repozytorium samo nie zapewnia publiczności pakietu. Połącz pakiet z repozytorium `oskarklkt/SUML` (Connect repository). W Manage Actions access zapewnij temu repozytorium dostęp Write, jeżeli nie dziedziczy go automatycznie. Jeśli organizacja blokuje publikowanie pakietów lub wymaga zgody, właściciel musi ją nadać. Zweryfikuj pobranie obrazu bez logowania, np. na innym komputerze albo w Azure Cloud Shell.
 5. Skopiuj digest `sha256:...` z logu kroku Publish image. Adres obrazu ma postać `ghcr.io/oskarklkt/suml@sha256:...`. Nie używaj przykładowego placeholdera ani `latest`.
 6. Zaloguj się do właściwej subskrypcji:
 
@@ -60,7 +60,7 @@ az provider register --namespace Microsoft.ManagedIdentity --wait
 cp terraform/terraform.tfvars.example terraform/terraform.tfvars
 ```
 
-W `terraform.tfvars` wpisz identyfikator subskrypcji i rzeczywisty digest publicznego obrazu. `github_repository` musi odpowiadać dokładnej nazwie repozytorium, łącznie z wielkością liter. Region można zmienić, jeżeli subskrypcja nie pozwala tworzyć zasobów w `westeurope`.
+W `terraform.tfvars` wpisz identyfikator subskrypcji i rzeczywisty digest publicznego obrazu. `github_repository` musi odpowiadać dokładnej nazwie repozytorium, łącznie z wielkością liter. Domyślny `germanywestcentral` został potwierdzony jako dozwolony w używanej subskrypcji Azure for Students. W innej subskrypcji sprawdź politykę Allowed resource deployment regions przed apply. Provider nie rejestruje automatycznie pozostałych usług; wymagane trzy przestrzenie nazw rejestrują polecenia powyżej.
 
 8. Utwórz infrastrukturę po przejrzeniu planu:
 

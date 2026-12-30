@@ -3,6 +3,10 @@ set -euo pipefail
 : "${RESOURCE_GROUP:?Set RESOURCE_GROUP}"
 : "${CONTAINER_APP:?Set CONTAINER_APP}"
 : "${IMAGE:?Set IMAGE to the tested image digest}"
+if [[ ! "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]; then
+  printf 'IMAGE must be a GHCR image pinned by SHA-256 digest.\n' >&2
+  exit 1
+fi
 
 az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
   --image "$IMAGE" --output none
@@ -12,11 +16,11 @@ url="https://$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
   --query properties.configuration.ingress.fqdn -o tsv)"
 
 for attempt in $(seq 1 60); do
-  state=$(az containerapp revision show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
-    --revision "$revision" --query properties.healthState -o tsv)
-  ready=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
-    --query properties.latestReadyRevisionName -o tsv)
-  if [[ "$state" == "Healthy" && "$ready" == "$revision" ]]; then
+  ready=$(az containerapp revision show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+    --revision "$revision" \
+    --query "properties.healthState == 'Healthy' && properties.provisioningState == 'Provisioned' && properties.active && properties.template.containers[0].image == '$IMAGE'" \
+    -o tsv)
+  if [[ "$ready" == "true" ]]; then
     curl --fail --silent --show-error --retry 12 --retry-all-errors \
       --retry-delay 5 --connect-timeout 10 --max-time 30 "$url/_stcore/health"
     printf '\nApplication: %s\nRevision: %s\nImage: %s\n' "$url" "$revision" "$IMAGE"
