@@ -1,5 +1,7 @@
 # Ryzyko na studiach
 
+**[Otwórz aplikację w chmurze](https://suml-student-risk.happyglacier-9d3df9ed.germanywestcentral.azurecontainerapps.io)**
+
 Aplikacja szacuje ryzyko problemów na studiach na podstawie ośmiu odpowiedzi dotyczących nauki, frekwencji, snu i samopoczucia. Wynik oblicza model Random Forest. Aplikacja ma charakter edukacyjny i nie służy do diagnozy.
 
 ## Technologie
