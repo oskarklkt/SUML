@@ -1,14 +1,14 @@
 import streamlit as st
+from sklearn.ensemble import RandomForestClassifier
 
-from predictor import FEATURES, Feature, load_model, predict_risk
+from features import FEATURES, Feature
+from predictor import load_model, predict_risk
 
 RISK_THRESHOLD = 0.5
 
-st.set_page_config(page_title="Ryzyko na studiach", page_icon="🎓")
-
 
 @st.cache_resource
-def get_model():
+def get_model() -> RandomForestClassifier:
     return load_model()
 
 
@@ -30,29 +30,35 @@ def ask(feature: Feature) -> float:
     return st.slider(**options, format=number_format + feature.unit.replace("%", "%%"))
 
 
-st.title("Czy studia Cię przytłaczają?")
-st.write(
-    "Odpowiedz na kilka pytań, a model oszacuje, "
-    "czy jesteś w grupie podwyższonego ryzyka problemów na studiach."
-)
+def main() -> None:
+    st.set_page_config(page_title="Ryzyko na studiach", page_icon="🎓")
+    st.title("Czy studia Cię przytłaczają?")
+    st.write(
+        "Odpowiedz na kilka pytań, a model oszacuje, "
+        "czy jesteś w grupie podwyższonego ryzyka problemów na studiach."
+    )
 
-with st.form("student_form"):
-    answers = {feature.name: ask(feature) for feature in FEATURES}
-    submitted = st.form_submit_button("Sprawdź wynik", type="primary")
+    with st.form("student_form"):
+        answers = {feature.name: ask(feature) for feature in FEATURES}
+        submitted = st.form_submit_button("Sprawdź wynik", type="primary")
 
-if submitted:
-    risk = predict_risk(get_model(), answers)
+    if submitted:
+        risk = predict_risk(get_model(), answers)
 
-    st.metric("Prawdopodobieństwo zagrożenia", f"{risk:.0%}")
-    st.progress(risk)
+        st.metric("Prawdopodobieństwo zagrożenia", f"{risk:.0%}")
+        st.progress(risk)
 
-    if risk >= RISK_THRESHOLD:
-        st.error(
-            "Twoje odpowiedzi wskazują na podwyższone ryzyko. "
-            "Warto porozmawiać z kimś zaufanym albo skorzystać "
-            "z pomocy psychologicznej na uczelni."
-        )
-    else:
-        st.success("Twoje odpowiedzi nie wskazują na podwyższone ryzyko.")
+        if risk >= RISK_THRESHOLD:
+            st.error(
+                "Twoje odpowiedzi wskazują na podwyższone ryzyko. "
+                "Warto porozmawiać z kimś zaufanym albo skorzystać "
+                "z pomocy psychologicznej na uczelni."
+            )
+        else:
+            st.success("Twoje odpowiedzi nie wskazują na podwyższone ryzyko.")
 
-    st.caption("To przykładowa aplikacja na zaliczenie, a nie diagnoza.")
+        st.caption("To przykładowa aplikacja na zaliczenie, a nie diagnoza.")
+
+
+if __name__ == "__main__":
+    main()

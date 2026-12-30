@@ -10,7 +10,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt \
     && useradd --create-home --uid 10001 appuser
 
-COPY --chown=appuser:appuser app.py predictor.py ./
+COPY --chown=appuser:appuser app.py features.py predictor.py ./
 COPY --chown=appuser:appuser model/ ./model/
 USER appuser
 EXPOSE 8501
