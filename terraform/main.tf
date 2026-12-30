@@ -1,3 +1,8 @@
+locals {
+  github_owner      = split("/", var.github_repository)[0]
+  github_repository = split("/", var.github_repository)[1]
+}
+
 resource "azurerm_resource_group" "app" {
   name     = "rg-${var.project_name}"
   location = var.location
@@ -106,7 +111,7 @@ resource "azurerm_federated_identity_credential" "github" {
   user_assigned_identity_id = azurerm_user_assigned_identity.github.id
   audience                  = ["api://AzureADTokenExchange"]
   issuer                    = "https://token.actions.githubusercontent.com"
-  subject                   = "repo:${var.github_repository}:ref:refs/heads/main"
+  subject                   = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repository}@${var.github_repository_id}:ref:refs/heads/main"
 }
 
 resource "azurerm_role_assignment" "deploy" {

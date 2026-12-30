@@ -34,6 +34,18 @@ variable "github_repository" {
   default     = "oskarklkt/SUML"
 }
 
+variable "github_owner_id" {
+  description = "Immutable GitHub owner ID used in the OIDC subject."
+  type        = string
+  default     = "117487714"
+}
+
+variable "github_repository_id" {
+  description = "Immutable GitHub repository ID used in the OIDC subject."
+  type        = string
+  default     = "1518732019"
+}
+
 variable "min_replicas" {
   description = "0 saves idle compute; 1 avoids cold starts for the course demonstration."
   type        = number
