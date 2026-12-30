@@ -1,0 +1,8 @@
+subscription_id = "REPLACE-WITH-AZURE-SUBSCRIPTION-ID"
+# Copy the digest from the successful GitHub Actions image publication.
+container_image = "ghcr.io/oskarklkt/suml@sha256:REPLACE-WITH-IMAGE-DIGEST"
+# Set this to your fork if applicable (case-sensitive for OIDC).
+github_repository = "oskarklkt/SUML"
+location          = "westeurope"
+project_name      = "suml-student-risk"
+min_replicas      = 0
