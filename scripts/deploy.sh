@@ -8,14 +8,33 @@ if [[ ! "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]]; then
   exit 1
 fi
 
-az containerapp update --resource-group "$RESOURCE_GROUP" --name "$CONTAINER_APP" \
-  --image "$IMAGE" --output none
-revision=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
-  --query properties.latestRevisionName -o tsv)
+# Patch the raw template so Azure CLI model conversion cannot drop probes or scaling.
+resource_id=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" --query id -o tsv)
+resource_url="https://management.azure.com${resource_id}?api-version=2025-07-01"
+payload=$(mktemp)
+trap 'rm -f "$payload"' EXIT
+az rest --method get --url "$resource_url" --query properties.template -o json > "$payload"
+python3 - "$payload" "$IMAGE" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+template = json.loads(path.read_text())
+containers = template["containers"]
+if len(containers) != 1 or containers[0]["name"] != "streamlit":
+    raise SystemExit("Expected exactly one streamlit container; refusing to change another app.")
+containers[0]["image"] = sys.argv[2]
+template.pop("revisionSuffix", None)
+path.write_text(json.dumps({"properties": {"template": template}}))
+PYTHON
+az rest --method patch --url "$resource_url" --body "@$payload" -o none
 url="https://$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
   --query properties.configuration.ingress.fqdn -o tsv)"
 
 for attempt in $(seq 1 60); do
+  revision=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+    --query properties.latestRevisionName -o tsv)
   ready=$(az containerapp revision show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
     --revision "$revision" \
     --query "properties.healthState == 'Healthy' && properties.provisioningState == 'Provisioned' && properties.active && properties.template.containers[0].image == '$IMAGE'" \

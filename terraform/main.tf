@@ -18,6 +18,12 @@ resource "azurerm_container_app_environment" "app" {
   location                   = azurerm_resource_group.app.location
   resource_group_name        = azurerm_resource_group.app.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.app.id
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+    minimum_count         = 0
+    maximum_count         = 0
+  }
 }
 
 resource "azurerm_container_app" "app" {
@@ -25,10 +31,15 @@ resource "azurerm_container_app" "app" {
   resource_group_name          = azurerm_resource_group.app.name
   container_app_environment_id = azurerm_container_app_environment.app.id
   revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
 
   template {
     min_replicas = var.min_replicas
     max_replicas = 1
+    http_scale_rule {
+      name                = "http-scaler"
+      concurrent_requests = "10"
+    }
     container {
       name   = "streamlit"
       image  = var.container_image
@@ -61,16 +72,26 @@ resource "azurerm_container_app" "app" {
     external_enabled           = true
     allow_insecure_connections = false
     target_port                = 8501
-    transport                  = "auto"
+    transport                  = "http"
     traffic_weight {
       latest_revision = true
       percentage      = 100
     }
   }
 
-  # Terraform owns infrastructure; GitHub Actions owns application releases.
   lifecycle {
-    ignore_changes = [template[0].container[0].image]
+    # Releases own the image. Azure omits default HTTP schemes, scale intervals
+    # and Single-mode traffic from readback; AzureRM 4.81 reads them as empty/0.
+    # Paths, ports, probe thresholds, resources and replica limits stay managed.
+    ignore_changes = [
+      template[0].container[0].image,
+      ingress[0].traffic_weight,
+      template[0].cooldown_period_in_seconds,
+      template[0].polling_interval_in_seconds,
+      template[0].container[0].startup_probe[0].transport,
+      template[0].container[0].liveness_probe[0].transport,
+      template[0].container[0].readiness_probe[0].transport,
+    ]
   }
 }
 

@@ -2,6 +2,8 @@
 
 Repozytorium wdrożeniowe: https://github.com/oskarklkt/SUML — fork projektu zespołu https://github.com/hannakoltuniak/SUML.
 
+**Działająca aplikacja:** [Otwórz aplikację w Azure](https://suml-student-risk.happyglacier-9d3df9ed.germanywestcentral.azurecontainerapps.io).
+
 Aplikacja Streamlit zbiera osiem odpowiedzi i wyświetla prawdopodobieństwo klasy 1 z zapisanego modelu Random Forest. Wynik jest demonstracją edukacyjną, nie diagnozą. Model znajduje się w `model/student_risk_model.pkl`; scikit-learn pozostaje przypięty do wersji 1.6.1 zgodnej z artefaktem. Nie zastępuj go przypadkową wersją z globalnego środowiska Python.
 
 ## Uruchomienie lokalne
@@ -31,7 +33,7 @@ Otwórz http://localhost:8501. Obraz działa jako użytkownik bez uprawnień roo
 
 `GitHub main → testy/Ruff → budowa i test kontenera → GHCR → Azure Container Apps → HTTPS`
 
-Terraform tworzy grupę zasobów, środowisko Container Apps Consumption, aplikację, Log Analytics oraz tożsamość zaufaną dla GitHub Actions przez OIDC. Tożsamość ma rolę Container Apps Contributor tylko na tej aplikacji. Infrastruktura jest zarządzana przez Terraform lokalnie, a kolejne wersje obrazu wdraża GitHub Actions. Zmiany obrazu są celowo wyłączone z późniejszych porównań Terraform (`ignore_changes`), aby apply nie cofnął wydania.
+Terraform tworzy grupę zasobów, środowisko Container Apps Consumption, aplikację, Log Analytics oraz tożsamość zaufaną dla GitHub Actions przez OIDC. Tożsamość ma rolę Container Apps Contributor tylko na tej aplikacji. Infrastruktura jest zarządzana przez Terraform lokalnie, a kolejne wersje obrazu wdraża GitHub Actions. Zmiany obrazu są celowo wyłączone z późniejszych porównań Terraform (`ignore_changes`), aby apply nie cofnął wydania. Azure normalizuje też domyślne schematy HTTP sond, domyślne interwały skalowania i mapowanie ruchu Single do pustych wartości w odpowiedzi API; AzureRM 4.81 odczytuje je jako puste/0. Dla tych konkretnych pól ustawiono wąskie `ignore_changes`. Porty, ścieżki, progi sond, CPU/RAM i liczba replik nadal są zarządzane przez Terraform. Jeżeli w przyszłości zmieniasz domyślne protokoły lub interwały, przejrzyj te wyjątki.
 
 Używamy istniejącego GHCR zamiast dodatkowego płatnego rejestru ACR. Obraz musi być publiczny. Oznacza to publiczną dostępność kodu aplikacji i modelu zawartych w obrazie; nie umieszczaj tam sekretów ani danych użytkowników.
 
@@ -112,11 +114,15 @@ terraform -chdir=terraform destroy
 | CI/CD | GitHub Actions, testy, GHCR, wdrożenie OIDC | Zielony workflow wraz z Deploy i nowa rewizja |
 | Terraform | Infrastruktura i uprawnienia opisane w `.tf` | Zakończony apply i zgodny stan |
 
-Sama obecność konfiguracji nie oznacza zakończonego wdrożenia. Etap chmurowy jest niepotwierdzony, dopóki nie ma subskrypcji, udanego apply i testu publicznej aplikacji.
+Aplikacja jest wdrożona w Azure Container Apps w regionie `germanywestcentral`: https://suml-student-risk.happyglacier-9d3df9ed.germanywestcentral.azurecontainerapps.io. Publiczny formularz i predykcja zostały sprawdzone na przykładowych, domyślnych odpowiedziach (wynik 2%). To przykład testowy, a nie dane członka zespołu.
+
+![Predykcja w aplikacji wdrożonej w Azure](docs/deployment/azure-app.jpg)
 
 Materiały L08–L15 zostały przejrzane jako materiał referencyjny. L08 wyjaśnia Git i CI/CD; L09 lokalne kontrole jakości; L10–L12 są podstawą wdrożenia chmury, Terraform i pipeline. L13 opisuje monitoring oraz różnicę między dostępnością usługi a jakością modelu. L14–L15 dotyczą aplikacji LLM i testowania promptów; ta aplikacja używa Random Forest i nie wymaga dodawania LLM. Zachowujemy GitHub Actions i GHCR z pracy zespołu zamiast przenosić projekt do Azure DevOps.
 
-Zgodnie z wymaganiami przekazanymi przez prowadzącego zgłoszenie do 1 stycznia 2027 powinno zawierać link do repozytorium, link do działającej aplikacji oraz imiona i nazwiska wszystkich członków zespołu. Dane zespołu i rzeczywisty URL należy uzupełnić po wdrożeniu. Nie usuwaj zasobów przed oceną/prezentacją.
+Skrypt wdrożenia aktualizuje tylko obraz w pełnym szablonie kontenera przez ARM JSON Merge Patch; zachowuje sondy, limity i regułę skalowania z Terraform. Konfiguracja jawnie wybiera profil Consumption, maksymalnie jedną replikę i regułę HTTP z progiem 10 równoczesnych żądań.
+
+Zgodnie z wymaganiami przekazanymi przez prowadzącego zgłoszenie do 1 stycznia 2027 powinno zawierać link do repozytorium, link do działającej aplikacji oraz imiona i nazwiska wszystkich członków zespołu. Do wiadomości należy dopisać imiona i nazwiska wszystkich członków zespołu; działający URL jest podany powyżej. Nie usuwaj zasobów przed oceną/prezentacją.
 
 Dokumentacja: [GitHub Actions → Container Apps](https://learn.microsoft.com/azure/container-apps/github-actions), [OIDC do Azure](https://learn.microsoft.com/azure/developer/github/connect-from-azure-openid-connect), [Terraform Container App](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_app).
 
@@ -127,5 +133,15 @@ Dokumentacja: [GitHub Actions → Container Apps](https://learn.microsoft.com/az
 - Ruff 0.17.6: lint i formatowanie przeszły wewnątrz kontenera.
 - Uruchomiona aplikacja: HTTP 200 na `/` i `/_stcore/health`.
 - Terraform 1.14.3 z AzureRM 4.81.0: `init`, `fmt -check` i `validate` zakończone poprawnie; lockfile dostarczony w repozytorium.
-- Skrypt wdrożenia przeszedł `bash -n`; workflow przeszedł odczyt YAML. Wykonanie GitHub Actions i rzeczywistego wdrożenia wymaga konfiguracji kont oraz subskrypcji.
-- Nie wykonano Azure `plan/apply`, publikacji zmian do GitHub ani testu publicznego URL, ponieważ konto Azure nie zostało jeszcze przygotowane.
+- Skrypt wdrożenia przeszedł `bash -n`; workflow przeszedł odczyt YAML. Stan rzeczywistego wdrożenia jest opisany poniżej.
+
+## Weryfikacja wdrożenia Azure
+
+- Terraform utworzył 7 zasobów w regionie `germanywestcentral` dozwolonym przez politykę Azure for Students.
+- Aktywny obraz pochodzi z forka: `ghcr.io/oskarklkt/suml@sha256:6061dc81b3a10e3ed19270d7c2ce904ca7164faf6656b4d0dfc154cf48241b56` (kod aplikacji z commita `534ceba`).
+- Pakiet GHCR jest publiczny, powiązany z `oskarklkt/SUML`; workflow repozytorium ma uprawnienie Write do publikacji następnych wersji.
+- Pięć zmiennych Azure jest ustawionych w GitHub Actions. Federacja OIDC ufa wyłącznie `repo:oskarklkt/SUML:ref:refs/heads/main`.
+- Skrypt wdrożenia potwierdził aktywną, zdrową rewizję z oczekiwanym digestem obrazu i odpowiedź HTTPS `ok`. Ponowne wdrożenie tej samej wersji poprawionym skryptem ARM również przeszło.
+- Końcowy `terraform plan -detailed-exitcode` zakończył się kodem 0: `No changes. Your infrastructure matches the configuration.`
+- Publiczny formularz działa przez WebSocket; kliknięcie Sprawdź wynik wyświetliło predykcję 2% dla danych domyślnych.
+- Pierwsze wydanie opublikowano i wdrożono lokalnie z powodu [incydentu z opóźnieniami runnerów GitHub Actions](https://www.githubstatus.com/) w trakcie wdrożenia. To nie jest jeszcze dowód udanego przebiegu CI/CD przez GitHub. Po uruchomieniu runnerów trzeba sprawdzić zielony workflow wraz z etapem Deploy.
